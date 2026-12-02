@@ -57,7 +57,7 @@ npm run bdd:steps      # list the sentences you can use
 Run workflow**, with tag and "inject bug" options). It runs the same Docker container as local runs, then:
 - writes a pass/fail table to the run page
 - uploads the HTML report and `test-results/` (JUnit, JSON, `summary.json`) as artifacts
-- publishes the latest main/nightly report to GitHub Pages: https://kyatco.github.io/playwright-web-tests/
+- publishes the run's report to GitHub Pages (including "inject a bug" Lab runs): https://kyatco.github.io/playwright-web-tests/
 
 ## Layout
 

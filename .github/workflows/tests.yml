@@ -81,9 +81,9 @@ jobs:
           path: test-results/
           retention-days: 14
 
-      # Publish the latest main/nightly report to GitHub Pages ("Latest report" link on the portfolio)
+      # Publish this run's report to GitHub Pages ("View report" in the Lab; includes "inject a bug" runs so visitors see the failures)
       - name: Prepare Pages report
-        if: always() && hashFiles('playwright-report/index.html') != '' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !inputs.inject_bug
+        if: always() && hashFiles('playwright-report/index.html') != '' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         id: pages-artifact
         uses: actions/upload-pages-artifact@v3
         with:
@@ -91,7 +91,7 @@ jobs:
 
   publish-report:
     needs: test
-    if: always() && needs.test.outputs.report == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !inputs.inject_bug
+    if: always() && needs.test.outputs.report == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       pages: write
