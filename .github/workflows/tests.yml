@@ -16,6 +16,11 @@ on:
         type: choice
         options: ['all', '@smoke', '@regression']
         default: 'all'
+      target:
+        description: App under test (self-hosted avoids the public site's bot check on CI IPs)
+        type: choice
+        options: ['self-hosted', 'public']
+        default: 'self-hosted'
       inject_bug:
         description: Inject simulated defects (demo of failing tests)
         type: boolean
@@ -35,23 +40,29 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       INJECT_BUG: ${{ inputs.inject_bug && 'true' || 'false' }}
       TAG: ${{ inputs.tag && inputs.tag != 'all' && inputs.tag || '' }}
+      # Push/nightly runs use the self-hosted Toolshop; the public site shows a Cloudflare bot check to CI IPs
+      SERVICE: ${{ inputs.target == 'public' && 'tests' || 'tests-local' }}
     steps:
       - uses: actions/checkout@v4
 
-      # Same container and command as local runs: `docker compose run --rm tests`
+      - name: Start self-hosted Toolshop (app under test)
+        if: env.SERVICE == 'tests-local'
+        run: bash scripts/toolshop.sh up
+
+      # Same container and command as local runs: `docker compose run --rm tests-local` (or `tests` for public)
       - name: Build test image
-        run: docker compose build
+        run: docker compose build "$SERVICE"
 
       - name: Run Playwright (specs + BDD) in Docker
         run: |
           if [ -n "$TAG" ]; then
-            docker compose run --rm tests --grep "$TAG"
+            docker compose run --rm "$SERVICE" --grep "$TAG"
           else
-            docker compose run --rm tests
+            docker compose run --rm "$SERVICE"
           fi
 
       # The container runs as root, so hand the report files back to the runner user

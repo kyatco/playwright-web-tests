@@ -30,12 +30,23 @@ npm run report         # open the HTML report
 | `npm run typecheck` | TypeScript check |
 | `TARGET=local npm test` / `WEB_URL=... npm test` | Point at another environment |
 
-Docker: `docker compose run --rm tests --grep @smoke`
+Docker: `docker compose run --rm tests --grep @smoke` (public site)
+
+### Self-hosted Toolshop (no shared data, no bot check)
+```bash
+bash scripts/toolshop.sh up          # start + seed (first run downloads ~2.2 GB of images)
+TARGET=local npm test                # on the host, or:
+docker compose run --rm tests-local  # in the container
+bash scripts/toolshop.sh down
+```
 
 ## CI (GitHub Actions)
 
 `.github/workflows/tests.yml` runs on every push, every pull request, nightly, and on demand (**Actions → Web tests →
-Run workflow**, with tag and "inject bug" options). It runs the same Docker container as local runs, then:
+Run workflow**, with tag, target, and "inject bug" options). It starts a **self-hosted Toolshop** with Docker
+(`toolshop/docker-compose.yml`, from the project's published images) and runs the same test container as local
+runs against it. The public site shows a Cloudflare bot check to data-center IPs like GitHub's, so CI uses its own
+copy; choose `target: public` to test the live site instead. Then it:
 - writes a pass/fail table (failures and known-issue skips) to the run page
 - uploads the HTML report and `test-results/` (JUnit, JSON, `summary.json`) as artifacts
 - publishes the latest main/nightly report to GitHub Pages: https://kyatco.github.io/playwright-web-tests/
@@ -48,6 +59,7 @@ steps/           step definitions → call the page objects
 specs/           code-first Playwright specs
 pages/           Page Object Model (stable data-test locators)
 support/         fixtures, fault injection, API client for test-data setup
+toolshop/        docker-compose for the self-hosted app under test
 config/env.ts    environment switching (TARGET, WEB_URL, INJECT_BUG)
 data/            demo users, address, known-issue handling
 ```

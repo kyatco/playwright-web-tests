@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { env } from '../config/env';
 
 /**
  * Fault injection for the Lab's "Inject a bug" toggle (INJECT_BUG=true).
@@ -21,8 +22,10 @@ type ProductList = { data: Array<Record<string, unknown> & { name: string }> };
 const isApiPath = (route: Route, re: RegExp) => re.test(new URL(route.request().url()).pathname);
 
 export async function installFaults(page: Page) {
+  // Match the configured API (public, self-hosted, or custom API_URL), not a hard-coded host.
+  const apiHost = new URL(env.apiUrl).host;
   await page.route(
-    (url) => url.hostname.startsWith('api'),
+    (url) => url.host === apiHost,
     async (route) => {
       // Only corrupt product reads; let everything else through untouched.
       const detail = isApiPath(route, /^\/products\/(?!search$)[^/]+$/);

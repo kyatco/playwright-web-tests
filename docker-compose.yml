@@ -16,3 +16,18 @@ services:
     volumes:
       - ./playwright-report:/tests/playwright-report
       - ./test-results:/tests/test-results
+
+  # Same image, pointed at the self-hosted Toolshop (bash scripts/toolshop.sh up).
+  # Host networking lets the container reach localhost:4200 / :8091 (Linux, e.g. CI; on Docker Desktop
+  # it needs "Enable host networking" in settings, or just run `TARGET=local npm test` on the host).
+  tests-local:
+    build: .
+    image: playwright-web-tests
+    network_mode: host
+    environment:
+      - TARGET=local
+      - INJECT_BUG=${INJECT_BUG:-false}
+    ipc: host
+    volumes:
+      - ./playwright-report:/tests/playwright-report
+      - ./test-results:/tests/test-results
