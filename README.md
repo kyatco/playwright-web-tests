@@ -94,7 +94,7 @@ as that user instead of `standard_user`. The tests don't change; they catch the 
 | Product page shows a different product | product details test (spec + BDD) |
 | Checkout form drops typed values | full checkout + required-field tests |
 
-Result: about **16 failed / 24 passed**, with screenshots, video, and trace for each failure.
+Result: **16 failed / 24 passed**, with screenshots, video, and trace for each failure.
 
 ## Related repositories
 
