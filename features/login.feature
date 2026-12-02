@@ -14,15 +14,17 @@ Feature: Sign-in
     And I should see 6 products
 
   @regression
-  Scenario Outline: Sign-in is rejected for "<username>"
+  Scenario Outline: Sign-in is rejected: <case>
     When I sign in as "<username>" with password "<password>"
     Then I should see the error "<error>"
 
     Examples:
-      | username        | password     | error                                                                     |
-      | locked_out_user | secret_sauce | Epic sadface: Sorry, this user has been locked out.                       |
-      | standard_user   | wrong        | Epic sadface: Username and password do not match any user in this service |
-      | nobody          | secret_sauce | Epic sadface: Username and password do not match any user in this service |
+      | case             | username        | password     | error                                                                     |
+      | locked-out user  | locked_out_user | secret_sauce | Epic sadface: Sorry, this user has been locked out.                       |
+      | wrong password   | standard_user   | wrong        | Epic sadface: Username and password do not match any user in this service |
+      | unknown user     | nobody          | secret_sauce | Epic sadface: Username and password do not match any user in this service |
+      | empty username   |                 | secret_sauce | Epic sadface: Username is required                                        |
+      | empty password   | standard_user   |              | Epic sadface: Password is required                                        |
 
   @regression
   Scenario: Signed-in user logs out

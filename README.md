@@ -8,7 +8,7 @@ TypeScript, the Page Object Model, and BDD with playwright-bdd.
 | Suite | Style | Tests |
 |---|---|---|
 | `web` | Code-first specs (`specs/`) | 22 |
-| `web-bdd` | Gherkin features (`features/`) | 16 scenarios |
+| `web-bdd` | Gherkin features (`features/`) | 18 scenarios |
 
 Covered: sign-in (valid, locked-out, wrong or empty credentials, logout, protected pages), product list (sorting,
 details, images), cart (add, remove, persistence), checkout (full purchase with tax and total checks, required fields).
@@ -34,6 +34,22 @@ npm run report         # open the HTML report
 | `WEB_URL=... npm test` | Point at another copy of the app |
 
 Docker: `docker compose run --rm tests --grep @smoke`
+
+## Editing feature files
+
+Edit the `.feature` files only. The generated specs in `.features-gen/` are rebuilt by `bddgen`, which every
+npm test script, the Docker image, and CI run first, so your change is always picked up:
+
+```bash
+npm run test:bdd       # regenerates from features/, then runs
+npm run bdd:steps      # list the sentences you can use
+```
+
+- **Playwright UI mode** (`npm run test:ui`) generates once at start. After editing a feature, run
+  `npm run bdd:gen` in another terminal, and UI mode picks up the regenerated file.
+- If a sentence has no step yet, `bddgen` prints a ready-to-paste stub to add in `steps/web.steps.ts`.
+- Scenario Outline titles must be unique per example. Include a distinguishing column in the title
+  (e.g. `Sign-in is rejected: <case>`), or Playwright reports duplicate test names.
 
 ## CI (GitHub Actions)
 
@@ -78,7 +94,7 @@ as that user instead of `standard_user`. The tests don't change; they catch the 
 | Product page shows a different product | product details test (spec + BDD) |
 | Checkout form drops typed values | full checkout + required-field tests |
 
-Result: **16 failed / 22 passed**, with screenshots, video, and trace for each failure.
+Result: about **16 failed / 24 passed**, with screenshots, video, and trace for each failure.
 
 ## Related repositories
 
