@@ -13,7 +13,7 @@ export const users = {
 
 export type Username = (typeof users)[keyof typeof users];
 
-export const customer = { firstName: 'Katrina', lastName: 'Yatco', postalCode: '1226' };
+export const customer = { firstName: 'Test', lastName: 'Shopper', postalCode: '1226' };
 
 /** SauceDemo charges 8% tax on the item total. */
 export const TAX_RATE = 0.08;

@@ -19,7 +19,7 @@ Feature: Cart and checkout
   @smoke
   Scenario: Completing a purchase
     Given I have "Sauce Labs Backpack" in my cart
-    When I check out as "Katrina" "Yatco" with postal code "1226"
+    When I check out as "Test" "Shopper" with postal code "1226"
     Then the order total should be the item total plus 8% tax
     When I finish the order
     Then I should see "Thank you for your order!"
@@ -31,7 +31,7 @@ Feature: Cart and checkout
     Then I should see the checkout error "<error>"
 
     Examples:
-      | field       | first   | last  | postal | error                          |
-      | first name  |         | Yatco | 1226   | Error: First Name is required  |
-      | last name   | Katrina |       | 1226   | Error: Last Name is required   |
-      | postal code | Katrina | Yatco |        | Error: Postal Code is required |
+      | field       | first   | last    | postal | error                          |
+      | first name  |         | Shopper | 1226   | Error: First Name is required  |
+      | last name   | Test    |         | 1226   | Error: Last Name is required   |
+      | postal code | Test    | Shopper |        | Error: Postal Code is required |
