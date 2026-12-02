@@ -42,7 +42,7 @@ jobs:
       INJECT_BUG: ${{ inputs.inject_bug && 'true' || 'false' }}
       TAG: ${{ inputs.tag && inputs.tag != 'all' && inputs.tag || '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Same container and command as local runs: `docker compose run --rm tests`
       - name: Build test image
@@ -67,7 +67,7 @@ jobs:
 
       - name: Upload HTML report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: playwright-report/
@@ -75,7 +75,7 @@ jobs:
 
       - name: Upload results (JUnit, JSON, summary, traces)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results
           path: test-results/
@@ -85,7 +85,7 @@ jobs:
       - name: Prepare Pages report
         if: always() && hashFiles('playwright-report/index.html') != '' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         id: pages-artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: playwright-report/
 
@@ -101,4 +101,4 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
