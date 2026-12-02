@@ -41,6 +41,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      report: ${{ steps.pages-artifact.outcome == 'success' }}
     env:
       INJECT_BUG: ${{ inputs.inject_bug && 'true' || 'false' }}
       TAG: ${{ inputs.tag && inputs.tag != 'all' && inputs.tag || '' }}
@@ -92,14 +94,15 @@ jobs:
 
       # Publish the latest main/nightly report to GitHub Pages ("Latest report" link on the portfolio)
       - name: Prepare Pages report
-        if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !inputs.inject_bug
+        if: always() && hashFiles('playwright-report/index.html') != '' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !inputs.inject_bug
+        id: pages-artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: playwright-report/
 
   publish-report:
     needs: test
-    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !inputs.inject_bug
+    if: always() && needs.test.outputs.report == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !inputs.inject_bug
     runs-on: ubuntu-latest
     permissions:
       pages: write
