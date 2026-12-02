@@ -1,18 +1,19 @@
-// Public demo accounts published in the Toolshop README — not real credentials.
+// SauceDemo's public demo accounts (listed on its login page) — not real credentials.
+export const PASSWORD = 'secret_sauce';
+
 export const users = {
-  customer: { email: 'customer@practicesoftwaretesting.com', password: 'welcome01', firstName: 'Jane', lastName: 'Doe' },
-  customer2: { email: 'customer2@practicesoftwaretesting.com', password: 'welcome01', firstName: 'Jack', lastName: 'Howe' },
-  admin: { email: 'admin@practicesoftwaretesting.com', password: 'welcome01', firstName: 'John', lastName: 'Doe' },
+  standard: 'standard_user',
+  lockedOut: 'locked_out_user',
+  /** Built-in defects: broken sort, wrong images/details, broken last-name field. */
+  problem: 'problem_user',
+  performanceGlitch: 'performance_glitch_user',
+  error: 'error_user',
+  visual: 'visual_user',
 } as const;
 
-export type User = (typeof users)[keyof typeof users];
-export type Credentials = { email: string; password: string };
+export type Username = (typeof users)[keyof typeof users];
 
-export const address = {
-  street: 'Ayala Avenue 6750',
-  houseNumber: '12',
-  city: 'Makati',
-  state: 'Metro Manila',
-  country: 'PH',
-  postalCode: '1226',
-};
+export const customer = { firstName: 'Katrina', lastName: 'Yatco', postalCode: '1226' };
+
+/** SauceDemo charges 8% tax on the item total. */
+export const TAX_RATE = 0.08;

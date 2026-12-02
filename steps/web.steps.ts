@@ -1,143 +1,128 @@
 import { expect } from '@playwright/test';
-import { users } from '../data/users';
-import type { SortOption } from '../pages/HomePage';
-import { signInViaApi } from '../support/fixtures';
+import type { DataTable } from 'playwright-bdd';
+import { TAX_RATE } from '../data/users';
+import type { SortOption } from '../pages/InventoryPage';
+import { signInWithCookie } from '../support/fixtures';
 import { Given, When, Then } from './fixtures';
 
-const userByRole = (role: string) => {
-  const user = users[role as keyof typeof users];
-  if (!user) throw new Error(`Unknown user "${role}". Use one of: ${Object.keys(users).join(', ')}`);
-  return user;
-};
-
-// ---------- Navigation & auth ----------
+// ---------- Sign-in ----------
 
 Given('I am on the login page', async ({ login }) => {
   await login.open();
 });
 
-Given('I am on the Toolshop home page', async ({ home }) => {
-  await home.open();
+Given('I am signed in', async ({ page, inventory, shopper }) => {
+  await signInWithCookie(page, shopper);
+  await inventory.open();
 });
 
-Given('I am signed in as {string}', async ({ page, api }, role: string) => {
-  await signInViaApi(page, api, userByRole(role));
+When('I sign in as {string}', async ({ login }, username: string) => {
+  await login.login(username);
 });
 
-When('I sign in as {string}', async ({ login }, role: string) => {
-  await login.login(userByRole(role));
+When('I sign in as {string} with password {string}', async ({ login }, username: string, password: string) => {
+  await login.login(username, password);
 });
 
-When('I sign in with email {string} and password {string}', async ({ login }, email: string, password: string) => {
-  await login.login({ email, password });
+When('I log out', async ({ inventory }) => {
+  await inventory.logout();
 });
 
-When('I submit the login form without entering anything', async ({ login }) => {
-  await login.submit.click();
+Then('I should see the {string} page', async ({ inventory }, title: string) => {
+  await expect(inventory.title).toHaveText(title);
 });
 
-Then('I should be on the {string} page', async ({ account }, title: string) => {
-  await expect(account.title).toHaveText(title);
+Then('I should see {int} products', async ({ inventory }, count: number) => {
+  await expect(inventory.items).toHaveCount(count);
 });
 
-Then('the navigation menu should show {string}', async ({ account }, name: string) => {
-  await expect(account.navMenuName).toContainText(name);
-});
-
-Then('I should see the login error {string}', async ({ login }, message: string) => {
+Then('I should see the error {string}', async ({ login }, message: string) => {
   await expect(login.error).toHaveText(message);
 });
 
-Then('I should still be on the login page', async ({ page }) => {
-  await expect(page).toHaveURL(/\/auth\/login$/);
+Then('I should be back on the login page', async ({ login }) => {
+  await expect(login.submit).toBeVisible();
 });
 
-Then('I should see required-field errors for email and password', async ({ page }) => {
-  await expect(page.locator('[data-test="email-error"]')).toBeVisible();
-  await expect(page.locator('[data-test="password-error"]')).toBeVisible();
-});
+// ---------- Products ----------
 
-// ---------- Catalog ----------
-
-When('I search for {string}', async ({ home }, term: string) => {
-  await home.search(term);
-});
-
-When('I sort products by {string}', async ({ home }, sort: string) => {
-  await home.sortBy(sort as SortOption);
-});
-
-When('I filter by the {string} category', async ({ home }, category: string) => {
-  await home.filterByCategory(category);
-});
-
-Then('every product shown should contain {string} in its name', async ({ home }, term: string) => {
-  const names = await home.visibleProductNames();
-  expect(names.length, 'at least one product shown').toBeGreaterThan(0);
-  for (const n of names) expect(n.toLowerCase()).toContain(term.toLowerCase());
-});
-
-Then('the results should match the products API search for {string}', async ({ home, api }, term: string) => {
-  const fromApi = (await api.searchProducts(term)).map((p) => p.name).sort();
-  expect((await home.visibleProductNames()).sort()).toEqual(fromApi);
-});
-
-Then('I should see the "no products found" message', async ({ home }) => {
-  await expect(home.noResults).toBeVisible();
-  await expect(home.productCards).toHaveCount(0);
+When('I sort products by {string}', async ({ inventory }, option: string) => {
+  await inventory.sortBy(option as SortOption);
 });
 
 Then(
   /^the products should be ordered by (price|name) (ascending|descending)$/,
-  async ({ home }, field: string, direction: string) => {
+  async ({ inventory }, field: string, direction: string) => {
     const sign = direction === 'ascending' ? 1 : -1;
     if (field === 'price') {
-      const prices = await home.visiblePrices();
+      const prices = await inventory.productPrices();
       expect(prices).toEqual([...prices].sort((a, b) => sign * (a - b)));
     } else {
-      const names = await home.visibleProductNames();
+      const names = await inventory.productNames();
       expect(names).toEqual([...names].sort((a, b) => sign * a.localeCompare(b)));
     }
   },
 );
 
-// ---------- Product & cart ----------
-
-Given('I am viewing a product that is in stock', async ({ api, product, ctx }) => {
-  ctx.product = await api.findBuyableProduct();
-  await product.open(ctx.product.id);
+When('I open the product {string}', async ({ inventory, ctx }, name: string) => {
+  ctx.listPrice = await inventory.priceOf(name);
+  await inventory.openProduct(name);
 });
 
-When('I set the quantity to {int}', async ({ product }, qty: number) => {
-  await product.setQuantity(qty);
+Then('the product page should show {string} with its list price', async ({ product, ctx }, name: string) => {
+  await expect(product.name).toHaveText(name);
+  expect(await product.priceValue()).toBe(ctx.listPrice);
 });
 
-When('I add it to the cart', async ({ product }) => {
-  await product.addToCart();
+Then('every product should have a unique image', async ({ inventory }) => {
+  const sources = await inventory.images.evaluateAll((imgs) => imgs.map((i) => (i as HTMLImageElement).src));
+  expect(new Set(sources).size, 'each product image should be unique').toBe(sources.length);
 });
 
-When('I open the cart', async ({ product, checkout }) => {
-  await product.openCart();
-  await expect(checkout.productTitles.first()).toBeVisible();
+// ---------- Cart & checkout ----------
+
+When('I add {string} to the cart', async ({ inventory }, name: string) => {
+  await inventory.add(name);
 });
 
-Then('I should see the confirmation {string}', async ({ product }, message: string) => {
-  await expect(product.toast).toContainText(message, { ignoreCase: true });
+Given('I have {string} in my cart', async ({ inventory }, name: string) => {
+  await inventory.add(name);
+  await expect(inventory.cartBadge).toHaveText('1');
 });
 
-Then('the cart badge should show {int}', async ({ product }, count: number) => {
-  await expect(product.cartQuantity).toHaveText(String(count));
+Then('the cart badge should show {int}', async ({ inventory }, count: number) => {
+  await expect(inventory.cartBadge).toHaveText(String(count));
 });
 
-Then(
-  'the cart should contain {int} product line with quantity {int}',
-  async ({ checkout, ctx }, lines: number, qty: number) => {
-    await expect(checkout.productTitles).toHaveCount(lines);
-    await expect(checkout.productTitles.first()).toContainText(ctx.product!.name);
-    await expect(checkout.productQuantities.first()).toHaveValue(String(qty));
+Then('the cart should contain:', async ({ inventory, cart }, table: DataTable) => {
+  await inventory.openCart();
+  expect((await cart.productNames()).sort()).toEqual(table.raw().map((row) => row[0]).sort());
+});
+
+When(
+  'I check out as {string} {string} with postal code {string}',
+  async ({ inventory, cart, checkout }, firstName: string, lastName: string, postalCode: string) => {
+    await inventory.openCart();
+    await cart.checkoutButton.click();
+    await checkout.fillInformation({ firstName, lastName, postalCode });
   },
 );
 
-Then('the cart total should equal {int} times the product price', async ({ checkout, ctx }, qty: number) => {
-  expect(await checkout.total()).toBeCloseTo(ctx.product!.price * qty, 2);
+Then('the order total should be the item total plus 8% tax', async ({ checkout }) => {
+  await expect(checkout.title).toHaveText('Checkout: Overview');
+  const { subtotal, tax, total } = await checkout.amounts();
+  expect(tax).toBeCloseTo(Math.round(subtotal * TAX_RATE * 100) / 100, 2);
+  expect(total).toBeCloseTo(subtotal + tax, 2);
+});
+
+When('I finish the order', async ({ checkout }) => {
+  await checkout.finishButton.click();
+});
+
+Then('I should see {string}', async ({ checkout }, message: string) => {
+  await expect(checkout.completeHeader).toHaveText(message);
+});
+
+Then('I should see the checkout error {string}', async ({ checkout }, message: string) => {
+  await expect(checkout.error).toHaveText(message);
 });

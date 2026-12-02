@@ -27,7 +27,7 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
 
-  metadata: { suite: 'web', target: env.target, webUrl: env.webUrl, injectBug: env.injectBug },
+  metadata: { suite: 'web', app: 'SauceDemo', webUrl: env.webUrl, injectBug: env.injectBug },
 
   projects: [
     // Code-first Playwright specs

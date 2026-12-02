@@ -1,30 +1,31 @@
 @web @auth
-Feature: Customer sign-in
-  As a Toolshop customer
-  I want to sign in to my account
-  So that I can manage my orders and check out faster
+Feature: Sign-in
+  As a shopper
+  I want to sign in to the store
+  So that I can browse and buy products
 
   Background:
     Given I am on the login page
 
   @smoke
-  Scenario: Customer signs in with valid credentials
-    When I sign in as "customer"
-    Then I should be on the "My account" page
-    And the navigation menu should show "Jane Doe"
+  Scenario: Standard user signs in
+    When I sign in as "standard_user"
+    Then I should see the "Products" page
+    And I should see 6 products
 
   @regression
-  Scenario Outline: Sign-in is rejected for "<email>" / "<password>"
-    When I sign in with email "<email>" and password "<password>"
-    Then I should see the login error "Invalid email or password"
-    And I should still be on the login page
+  Scenario Outline: Sign-in is rejected for "<username>"
+    When I sign in as "<username>" with password "<password>"
+    Then I should see the error "<error>"
 
     Examples:
-      | email                                | password       |
-      | customer@practicesoftwaretesting.com | wrong-password |
-      | nobody@example.com                   | welcome01      |
+      | username        | password     | error                                                                     |
+      | locked_out_user | secret_sauce | Epic sadface: Sorry, this user has been locked out.                       |
+      | standard_user   | wrong        | Epic sadface: Username and password do not match any user in this service |
+      | nobody          | secret_sauce | Epic sadface: Username and password do not match any user in this service |
 
   @regression
-  Scenario: Submitting an empty form shows required-field errors
-    When I submit the login form without entering anything
-    Then I should see required-field errors for email and password
+  Scenario: Signed-in user logs out
+    When I sign in as "standard_user"
+    And I log out
+    Then I should be back on the login page

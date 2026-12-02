@@ -1,67 +1,61 @@
-import { test as base, expect, type Fixtures, type Page, type PlaywrightTestArgs, type PlaywrightTestOptions } from '@playwright/test';
-import { ToolshopApi } from './ToolshopApi';
+import {
+  test as base,
+  expect,
+  type Fixtures,
+  type Page,
+  type PlaywrightTestArgs,
+  type PlaywrightTestOptions,
+} from '@playwright/test';
 import { env } from '../config/env';
-import { injectedFaults, installFaults } from './faults';
-import { users, type Credentials, type User } from '../data/users';
-import { AccountPage } from '../pages/AccountPage';
+import { users, type Username } from '../data/users';
+import { CartPage } from '../pages/CartPage';
 import { CheckoutPage } from '../pages/CheckoutPage';
-import { HomePage } from '../pages/HomePage';
+import { InventoryPage } from '../pages/InventoryPage';
 import { LoginPage } from '../pages/LoginPage';
 import { ProductPage } from '../pages/ProductPage';
 
 export type WebFixtures = {
-  api: ToolshopApi;
-  home: HomePage;
-  product: ProductPage;
   login: LoginPage;
-  account: AccountPage;
+  inventory: InventoryPage;
+  product: ProductPage;
+  cart: CartPage;
   checkout: CheckoutPage;
-  /** User to sign in as via `loggedIn`. Override per test with `test.use({ user: users.customer2 })`. */
-  user: User;
-  /** Signs in through the API and injects the token, skipping the login UI. */
-  loggedIn: User;
+  /** Who `loggedIn` signs in as: standard_user, or problem_user when INJECT_BUG=true. */
+  shopper: Username;
+  /** Starts the test signed in (session cookie) on the Products page, skipping the login form. */
+  loggedIn: Username;
 };
 
-/** Signs in through the API and injects the JWT so the next page load is already authenticated. */
-export async function signInViaApi(page: Page, api: ToolshopApi, creds: Credentials) {
-  const token = await api.login(creds);
-  // Toolshop's Angular app reads the JWT from localStorage on startup. Seed it only on the first
-  // page load (sessionStorage flag), so signing out inside a test isn't undone by the next navigation.
-  await page.addInitScript((t) => {
-    if (!window.sessionStorage.getItem('__auth-seeded')) {
-      window.localStorage.setItem('auth-token', t);
-      window.sessionStorage.setItem('__auth-seeded', '1');
-    }
-  }, token);
+/** SauceDemo keeps the session in a `session-username` cookie, so tests can skip the login UI. */
+export async function signInWithCookie(page: Page, username: string) {
+  const { hostname } = new URL(env.webUrl);
+  await page.context().addCookies([{ name: 'session-username', value: username, domain: hostname, path: '/' }]);
 }
 
-/** Fixture definitions, shared by the spec tests (below) and the BDD steps (bdd/steps/fixtures.ts). */
+/** Fixture definitions, shared by the spec tests (below) and the BDD steps (steps/fixtures.ts). */
 export const webFixtures: Fixtures<WebFixtures, {}, PlaywrightTestArgs & PlaywrightTestOptions> = {
-  api: async ({ request }, use) => use(new ToolshopApi(request)),
-  home: async ({ page }, use) => use(new HomePage(page)),
-  product: async ({ page }, use) => use(new ProductPage(page)),
   login: async ({ page }, use) => use(new LoginPage(page)),
-  account: async ({ page }, use) => use(new AccountPage(page)),
+  inventory: async ({ page }, use) => use(new InventoryPage(page)),
+  product: async ({ page }, use) => use(new ProductPage(page)),
+  cart: async ({ page }, use) => use(new CartPage(page)),
   checkout: async ({ page }, use) => use(new CheckoutPage(page)),
 
-  user: [users.customer, { option: true }],
+  shopper: [
+    async ({}, use, testInfo) => {
+      if (env.injectBug) {
+        testInfo.annotations.push({ type: 'injected-bugs', description: 'Signed in as problem_user (SauceDemo built-in defects)' });
+      }
+      await use(env.injectBug ? users.problem : users.standard);
+    },
+    { option: true },
+  ],
 
-  // Wraps the built-in page: when INJECT_BUG=true, simulated defects are installed on every browser page.
-  // (Done on `page` rather than an auto fixture so API-only tests never launch a browser.)
-  page: async ({ page }, use, testInfo) => {
-    if (env.injectBug) {
-      await installFaults(page);
-      testInfo.annotations.push({ type: 'injected-bugs', description: injectedFaults.join('; ') });
-    }
-    await use(page);
-  },
-
-  loggedIn: async ({ page, api, user }, use) => {
-    await signInViaApi(page, api, user);
-    await use(user);
+  loggedIn: async ({ page, inventory, shopper }, use) => {
+    await signInWithCookie(page, shopper);
+    await inventory.open();
+    await use(shopper);
   },
 };
 
 export const test = base.extend<WebFixtures>(webFixtures);
-
 export { expect };

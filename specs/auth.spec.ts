@@ -2,43 +2,48 @@ import { test, expect } from '../support/fixtures';
 import { users } from '../data/users';
 
 test.describe('Authentication', () => {
-  test('customer can sign in and lands on My account @smoke', async ({ page, login, account }) => {
+  test.beforeEach(async ({ login }) => {
     await login.open();
-    await login.login(users.customer);
-
-    await expect(page).toHaveURL(/\/account$/);
-    await expect(account.title).toHaveText('My account');
-    await expect(account.navMenuName).toContainText(`${users.customer.firstName} ${users.customer.lastName}`);
   });
 
-  test('wrong password shows an error and stays on the login page @regression', async ({ page, login }) => {
-    await login.open();
-    await login.login({ email: users.customer.email, password: 'wrong-password' });
+  test('standard user signs in and lands on Products @smoke', async ({ page, login, inventory }) => {
+    await login.login(users.standard);
 
-    await expect(login.error).toHaveText('Invalid email or password');
-    await expect(page).toHaveURL(/\/auth\/login$/);
+    await expect(page).toHaveURL(/\/inventory\.html$/);
+    await expect(inventory.title).toHaveText('Products');
+    await expect(inventory.items).toHaveCount(6);
   });
 
-  test('empty form shows required-field validation @regression', async ({ login }) => {
-    await login.open();
-    await login.submit.click();
+  const rejected = [
+    { name: 'locked-out user', user: users.lockedOut, password: undefined, error: 'Epic sadface: Sorry, this user has been locked out.' },
+    { name: 'wrong password', user: users.standard, password: 'wrong', error: 'Epic sadface: Username and password do not match any user in this service' },
+    { name: 'unknown user', user: 'nobody', password: undefined, error: 'Epic sadface: Username and password do not match any user in this service' },
+    { name: 'empty username', user: '', password: undefined, error: 'Epic sadface: Username is required' },
+    { name: 'empty password', user: users.standard, password: '', error: 'Epic sadface: Password is required' },
+  ];
 
-    await expect(login.page.locator('[data-test="email-error"]')).toBeVisible();
-    await expect(login.page.locator('[data-test="password-error"]')).toBeVisible();
+  for (const { name, user, password, error } of rejected) {
+    test(`sign-in is rejected: ${name} @regression`, async ({ page, login }) => {
+      await login.login(user, password);
+
+      await expect(login.error).toHaveText(error);
+      await expect(page).not.toHaveURL(/inventory/);
+    });
+  }
+
+  test('signed-in user can log out @regression', async ({ page, login, inventory }) => {
+    await login.login(users.standard);
+    await expect(inventory.title).toHaveText('Products');
+
+    await inventory.logout();
+
+    await expect(page).toHaveURL(/saucedemo\.com\/?$|\/$/);
+    await expect(login.submit).toBeVisible();
   });
 
-  test('signed-in user can sign out @regression', async ({ page, loggedIn, account }) => {
-    await page.goto('/account');
-    await expect(account.title).toHaveText('My account');
+  test('protected pages redirect anonymous visitors to login @regression', async ({ page, login }) => {
+    await page.goto('/inventory.html');
 
-    await account.signOut();
-
-    await expect(page).toHaveURL(/\/auth\/login$/);
-    await expect(account.navSignIn).toBeVisible();
-  });
-
-  test('protected page redirects anonymous users to login @regression', async ({ page }) => {
-    await page.goto('/account');
-    await expect(page).toHaveURL(/\/auth\/login$/);
+    await expect(login.error).toHaveText("Epic sadface: You can only access '/inventory.html' when you are logged in.");
   });
 });

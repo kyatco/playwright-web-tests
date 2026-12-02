@@ -1,75 +1,91 @@
 import { test, expect } from '../support/fixtures';
-import { address } from '../data/users';
-import { skipIfKnownInvoiceDefect } from '../data/known-issues';
+import { customer, TAX_RATE } from '../data/users';
+
+const BACKPACK = 'Sauce Labs Backpack';
+const BIKE_LIGHT = 'Sauce Labs Bike Light';
+const ONESIE = 'Sauce Labs Onesie';
 
 test.describe('Cart', () => {
-  test('adding a product updates the cart badge and shows a toast @smoke', async ({ api, product }) => {
-    const item = await api.findBuyableProduct();
-    await product.open(item.id);
+  test('adding a product updates the cart badge @smoke', async ({ loggedIn, inventory }) => {
+    await inventory.add(BACKPACK);
 
-    await product.addToCart();
-
-    await expect(product.toast).toContainText(/added to shopping cart/i);
-    await expect(product.cartQuantity).toHaveText('1');
+    await expect(inventory.cartBadge).toHaveText('1');
+    await expect(inventory.item(BACKPACK).getByRole('button', { name: 'Remove' })).toBeVisible();
   });
 
-  test('cart shows the right quantity, line price, and total @regression', async ({ api, product, checkout }) => {
-    const item = await api.findBuyableProduct();
-    await product.open(item.id);
-    await product.setQuantity(3);
-    await product.addToCart();
-    await expect(product.cartQuantity).toHaveText('3');
+  test('cart lists the added products and supports removal @regression', async ({ loggedIn, inventory, cart }) => {
+    await inventory.add(BACKPACK);
+    await inventory.add(BIKE_LIGHT);
+    await expect(inventory.cartBadge).toHaveText('2');
 
-    await product.openCart();
+    await inventory.openCart();
+    expect((await cart.productNames()).sort()).toEqual([BACKPACK, BIKE_LIGHT].sort());
 
-    await expect(checkout.productTitles).toHaveCount(1);
-    await expect(checkout.productTitles.first()).toContainText(item.name);
-    await expect(checkout.productQuantities.first()).toHaveValue('3');
-    expect(await checkout.total()).toBeCloseTo(item.price * 3, 2);
+    await cart.remove(BIKE_LIGHT);
+    expect(await cart.productNames()).toEqual([BACKPACK]);
+    await expect(cart.cartBadge).toHaveText('1');
+  });
+
+  test('cart is kept when navigating away and back @regression', async ({ loggedIn, inventory, cart, page }) => {
+    await inventory.add(ONESIE);
+    await inventory.openCart();
+    await cart.continueShopping.click();
+    await page.reload();
+
+    await expect(inventory.cartBadge).toHaveText('1');
+    await inventory.openCart();
+    expect(await cart.productNames()).toEqual([ONESIE]);
   });
 });
 
 test.describe('Checkout', () => {
-  test('signed-in customer completes checkout with cash on delivery @smoke', async ({
-    loggedIn,
-    api,
-    product,
-    checkout,
-  }) => {
-    const item = await api.findBuyableProduct();
-    await product.open(item.id);
-    await product.addToCart();
-    await expect(product.cartQuantity).toHaveText('1');
+  test('customer completes checkout with correct totals @smoke', async ({ loggedIn, inventory, cart, checkout }) => {
+    const prices = { [BACKPACK]: await inventory.priceOf(BACKPACK), [BIKE_LIGHT]: await inventory.priceOf(BIKE_LIGHT) };
+    await inventory.add(BACKPACK);
+    await inventory.add(BIKE_LIGHT);
 
-    await test.step('1. Cart', async () => {
-      await checkout.open();
-      await expect(checkout.productTitles.first()).toContainText(item.name);
-      await checkout.proceedFromCart.click();
+    await test.step('Cart → checkout', async () => {
+      await inventory.openCart();
+      await cart.checkoutButton.click();
     });
 
-    await test.step('2. Sign in (already signed in via API)', async () => {
-      await expect(checkout.page.getByText(`${loggedIn.firstName} ${loggedIn.lastName}`).first()).toBeVisible();
-      await checkout.proceedFromSignIn.click();
+    await test.step('Your information', async () => {
+      await checkout.fillInformation(customer);
+      await expect(checkout.title).toHaveText('Checkout: Overview');
     });
 
-    await test.step('3. Billing address', async () => {
-      await checkout.fillAddress(address);
-      await expect(checkout.proceedFromAddress).toBeEnabled();
-      await checkout.proceedFromAddress.click();
+    await test.step('Overview: items and totals', async () => {
+      expect((await checkout.itemNames.allTextContents()).sort()).toEqual([BACKPACK, BIKE_LIGHT].sort());
+      const { subtotal, tax, total } = await checkout.amounts();
+      const expectedSubtotal = prices[BACKPACK] + prices[BIKE_LIGHT];
+      expect(subtotal).toBeCloseTo(expectedSubtotal, 2);
+      expect(tax).toBeCloseTo(Math.round(expectedSubtotal * TAX_RATE * 100) / 100, 2);
+      expect(total).toBeCloseTo(subtotal + tax, 2);
     });
 
-    await test.step('4. Payment', async () => {
-      await checkout.pay('cash-on-delivery');
-      await expect(checkout.paymentSuccess).toContainText('Payment was successful');
-    });
-
-    await test.step('5. Order confirmation', async () => {
-      const invoice = checkout.page.waitForResponse((r) => r.url().endsWith('/invoices') && r.request().method() === 'POST');
-      await checkout.finish.click();
-      const res = await invoice;
-      await skipIfKnownInvoiceDefect(res);
-      expect(res.status(), `POST /invoices: ${await res.text()}`).toBe(201);
-      await expect(checkout.orderConfirmation).toContainText(/Thanks for your order!.*INV-\d+/);
+    await test.step('Finish', async () => {
+      await checkout.finishButton.click();
+      await expect(checkout.completeHeader).toHaveText('Thank you for your order!');
+      await expect(checkout.cartBadge).toHaveCount(0);
     });
   });
+
+  const missing = [
+    { field: 'first name', info: { lastName: customer.lastName, postalCode: customer.postalCode }, error: 'Error: First Name is required' },
+    { field: 'last name', info: { firstName: customer.firstName, postalCode: customer.postalCode }, error: 'Error: Last Name is required' },
+    { field: 'postal code', info: { firstName: customer.firstName, lastName: customer.lastName }, error: 'Error: Postal Code is required' },
+  ];
+
+  for (const { field, info, error } of missing) {
+    test(`checkout requires ${field} @regression`, async ({ loggedIn, inventory, cart, checkout }) => {
+      await inventory.add(BACKPACK);
+      await inventory.openCart();
+      await cart.checkoutButton.click();
+
+      await checkout.fillInformation(info);
+
+      await expect(checkout.error).toHaveText(error);
+      await expect(checkout.title).toHaveText('Checkout: Your Information');
+    });
+  }
 });
