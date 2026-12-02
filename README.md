@@ -1,5 +1,7 @@
 # Web Tests
 
+[![Web Tests](https://github.com/kyatco/playwright-web-tests/actions/workflows/tests.yml/badge.svg)](https://github.com/kyatco/playwright-web-tests/actions/workflows/tests.yml)
+
 UI automation for the [Toolshop](https://practicesoftwaretesting.com) demo store, using Playwright, TypeScript,
 the Page Object Model, and BDD with playwright-bdd.
 
@@ -29,6 +31,14 @@ npm run report         # open the HTML report
 | `TARGET=local npm test` / `WEB_URL=... npm test` | Point at another environment |
 
 Docker: `docker compose run --rm tests --grep @smoke`
+
+## CI (GitHub Actions)
+
+`.github/workflows/tests.yml` runs on every push, every pull request, nightly, and on demand (**Actions → Web tests →
+Run workflow**, with tag and "inject bug" options). It runs the same Docker container as local runs, then:
+- writes a pass/fail table (failures and known-issue skips) to the run page
+- uploads the HTML report and `test-results/` (JUnit, JSON, `summary.json`) as artifacts
+- publishes the latest main/nightly report to GitHub Pages: https://kyatco.github.io/playwright-web-tests/
 
 ## Layout
 
