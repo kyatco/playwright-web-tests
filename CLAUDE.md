@@ -81,6 +81,12 @@ only shows evidence where something broke.
 - Don't add dependencies or change `playwright.config.ts`, `Dockerfile` or `.github/workflows/` without asking.
 - The Docker image's Playwright version must match `@playwright/test` in package.json.
 
+## Skills and agents in this repo
+
+- Skill `add-bdd-scenario` (`.claude/skills/`): step-by-step procedure for adding a BDD scenario.
+- Agent `test-reviewer` (`.claude/agents/`): read-only review of changed tests against this file.
+  Run it after adding or changing tests, before committing.
+
 ## Definition of done
 
 1. `npm run typecheck` passes.
