@@ -53,7 +53,7 @@ npm run bdd:steps      # list the sentences you can use
 
 ## CI (GitHub Actions)
 
-`.github/workflows/tests.yml` runs on every push, every pull request, nightly, and on demand (**Actions → Web tests →
+`.github/workflows/tests.yml` runs on every push, every pull request, and on demand (**Actions → Web tests →
 Run workflow**, with tag and "inject bug" options). It runs the same Docker container as local runs, then:
 - writes a pass/fail table to the run page
 - uploads the HTML report and `test-results/` (JUnit, JSON, `summary.json`) as artifacts
